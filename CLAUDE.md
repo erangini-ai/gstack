@@ -832,16 +832,12 @@ regenerated SKILL.md shifts prompt context.
 
 ## Long-running tasks: don't give up
 
-When running evals, E2E tests, or any long-running background task, **poll until
-completion**. Use `sleep 180 && echo "ready"` + `TaskOutput` in a loop every 3
-minutes. Never switch to blocking mode and give up when the poll times out. Never
-say "I'll be notified when it completes" and stop checking — keep the loop going
-until the task finishes or the user tells you to stop.
-
-The full E2E suite can take 30-45 minutes. That's 10-15 polling cycles. Do all of
-them. Report progress at each check (which tests passed, which are running, any
-failures so far). The user wants to see the run complete, not a promise that
-you'll check later.
+When you run evals, E2E tests, or any long-running task, stay with it until it
+finishes or the user tells you to stop. A promise to check later is not a result.
+Launch evals the way the next section describes (`bin/gstack-detach`), and watch
+the log file it prints until the `### gstack-detach EXIT=<code> ###` line appears.
+The full E2E suite can take 30-45 minutes. When you check in, tell the user which
+tests have passed and failed so far, and which are still running.
 
 ## Running evals as an agent: always detach (SIGTERM-proof)
 
