@@ -17,30 +17,59 @@ export async function judgeEntries(report: BenchmarkReport): Promise<void> {
   const { default: Anthropic } = await import('@anthropic-ai/sdk').catch(() => {
     throw new Error('@anthropic-ai/sdk not installed — run `bun add @anthropic-ai/sdk` if you want the judge.');
   });
-  const client = new (Anthropic as unknown as new (opts: { apiKey: string }) => {
-    messages: { create: (params: Record<string, unknown>) => Promise<{ content: Array<{ type: string; text: string }> }> };
-  })({ apiKey: process.env.ANTHROPIC_API_KEY! });
+  const { jsonSchemaOutputFormat } = await import('@anthropic-ai/sdk/helpers/json-schema');
+  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! });
 
   const successful = report.entries.filter(e => e.available && e.result && !e.result.error);
   if (successful.length === 0) return;
 
   const judgePrompt = buildJudgePrompt(report.prompt, successful);
-  const msg = await client.messages.create({
+  const msg = await client.messages.parse({
     model: 'claude-sonnet-4-6',
     max_tokens: 2048,
     messages: [{ role: 'user', content: judgePrompt }],
+    output_config: { format: jsonSchemaOutputFormat(SCORES_SCHEMA) },
   });
-  const textBlock = msg.content.find(c => c.type === 'text');
-  if (!textBlock) return;
+  if (!msg.parsed_output) return;
 
-  const scores = parseScores(textBlock.text, successful.length);
+  const scores = msg.parsed_output.scores.slice(0, successful.length);
   for (let i = 0; i < successful.length; i++) {
     const s = scores[i];
     if (!s) continue;
     successful[i].qualityScore = s.overall;
-    successful[i].qualityDetails = s.dimensions;
+    successful[i].qualityDetails = {
+      correctness: s.correctness,
+      completeness: s.completeness,
+      code_quality: s.code_quality,
+      edge_cases: s.edge_cases,
+    };
   }
 }
+
+const SCORES_SCHEMA = {
+  type: 'object',
+  properties: {
+    scores: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          output: { type: 'integer' },
+          correctness: { type: 'integer' },
+          completeness: { type: 'integer' },
+          code_quality: { type: 'integer' },
+          edge_cases: { type: 'integer' },
+          overall: { type: 'integer' },
+          notes: { type: 'string' },
+        },
+        required: ['output', 'correctness', 'completeness', 'code_quality', 'edge_cases', 'overall', 'notes'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['scores'],
+  additionalProperties: false,
+} as const;
 
 function buildJudgePrompt(prompt: string, entries: BenchmarkEntry[]): string {
   const lines: string[] = [
@@ -65,37 +94,6 @@ function buildJudgePrompt(prompt: string, entries: BenchmarkEntry[]): string {
   lines.push('  - code_quality:  naming, structure, explicitness');
   lines.push('  - edge_cases:    handling of nil/empty/invalid input');
   lines.push('');
-  lines.push('Return JSON only, in this exact shape:');
-  lines.push('{"scores":[');
-  lines.push('  {"output":1,"correctness":N,"completeness":N,"code_quality":N,"edge_cases":N,"overall":N,"notes":"..."},');
-  lines.push('  ...');
-  lines.push(']}');
-  lines.push('');
-  lines.push('overall = rounded average of the 4 dimensions. No other commentary.');
+  lines.push('Return one score object per output, in output order. overall = rounded average of the 4 dimensions.');
   return lines.join('\n');
-}
-
-interface ParsedScore {
-  overall: number;
-  dimensions: Record<string, number>;
-}
-
-function parseScores(raw: string, expectedCount: number): ParsedScore[] {
-  const match = raw.match(/\{[\s\S]*\}/);
-  if (!match) return [];
-  try {
-    const obj = JSON.parse(match[0]);
-    if (!Array.isArray(obj.scores)) return [];
-    return obj.scores.slice(0, expectedCount).map((s: Record<string, number>) => ({
-      overall: Number(s.overall ?? 0),
-      dimensions: {
-        correctness: Number(s.correctness ?? 0),
-        completeness: Number(s.completeness ?? 0),
-        code_quality: Number(s.code_quality ?? 0),
-        edge_cases: Number(s.edge_cases ?? 0),
-      },
-    }));
-  } catch {
-    return [];
-  }
 }
