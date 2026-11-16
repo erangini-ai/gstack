@@ -344,8 +344,8 @@ every `git pull`.
 | Layer | Module | Lives in |
 |-------|--------|----------|
 | L1-L3 | `content-security.ts` | both server and agent — datamarking, hidden element strip, ARIA regex, URL blocklist, envelope wrapping |
-| L4 | `security-classifier.ts` (TestSavantAI ONNX) | **sidebar-agent only** |
-| L4b | `security-classifier.ts` (Claude Haiku transcript) | **sidebar-agent only** |
+| L4 | `security-classifier.ts` (TestSavantAI ONNX) | **security sidecar only**: `security-sidecar-entry.ts`, run under plain Node (located by `find-security-sidecar.ts`), never imported into the compiled binary |
+| L4b | `security-classifier.ts` (Claude Haiku transcript) | defined, but nothing in `browse/src` calls it today |
 | L5 | `security.ts` (canary) | both — inject in compiled, check in agent |
 | L6 | `security.ts` (combineVerdict ensemble) | both |
 
