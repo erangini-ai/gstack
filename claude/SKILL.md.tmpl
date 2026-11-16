@@ -210,8 +210,8 @@ Run an adversarial failure-mode review with nested Claude in tool-less mode.
 cat > "$PROMPT_FILE" <<'EOF'
 You are an adversarial Claude Code reviewer. Try to break this change before users do.
 Find edge cases, race conditions, security holes, resource leaks, silent data
-corruption, bad error handling, and operational failure modes. Be thorough. No
-compliments. If the user provided a focus area, prioritize it.
+corruption, bad error handling, and operational failure modes. No compliments.
+If the user provided a focus area, prioritize it.
 
 Focus area, if any:
 <focus>
